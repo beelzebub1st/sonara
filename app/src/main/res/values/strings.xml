@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sonara</string>
+    <string name="app_tagline">Louder. Cleaner.</string>
+    <string name="accessibility_service_description" formatted="false">Lets Sonara extend media volume with the side buttons past 100% (125–200%) and show a volume HUD. Only intercepts volume keys; no screen content is read.</string>
+    <string name="notification_channel_name">Sonara boost</string>
+    <string name="notification_channel_desc">Shows when clean volume boost is active</string>
+    <string name="notification_title">Sonara</string>
+    <string name="notification_disable">Disable</string>
+    <string name="notification_open">Open</string>
+    <!-- Replace these with your real donation links before sharing -->
+    <string name="donate_kofi_url">https://ko-fi.com/</string>
+    <string name="donate_paypal_url">https://paypal.me/</string>
+</resources>
