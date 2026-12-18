@@ -38,6 +38,7 @@ fun SettingsScreen(
     state: UiState,
     onStartOnBoot: (Boolean) -> Unit,
     onMaxBoost: (Int) -> Unit,
+    onClassicEngine: (Boolean) -> Unit,
     onOpenAccessibility: () -> Unit,
     onOpenBattery: () -> Unit,
     batteryOptimized: Boolean
@@ -59,7 +60,7 @@ fun SettingsScreen(
             Spacer(Modifier.height(6.dp))
             Text(
                 "Play a track at 100% system volume, enable Sonara boost, then raise the level. " +
-                    "Leave Tone / EQ off for the cleanest sound. Sonara re-applies gain when playback starts.",
+                    "Tone runs inside the same clean engine, so it is safe to use. Sonara re-applies gain when playback starts.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = CreamMuted
             )
@@ -156,8 +157,36 @@ fun SettingsScreen(
             )
         }
 
+        Spacer(Modifier.height(12.dp))
+
+        SettingsCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Classic engine", style = MaterialTheme.typography.titleMedium, color = Cream)
+                    Text(
+                        "Use only if boost has no effect on your phone. " +
+                            "The default Dynamics engine is cleaner. Now: ${state.engineLabel}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = CreamMuted
+                    )
+                }
+                Switch(
+                    checked = state.prefs.classicEngine,
+                    onCheckedChange = onClassicEngine,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color(0xFF1A1200),
+                        checkedTrackColor = Brass
+                    )
+                )
+            }
+        }
+
         Spacer(Modifier.height(20.dp))
-        Text("Sonara v1.3 · Free forever", style = MaterialTheme.typography.bodyMedium, color = CreamMuted)
+        Text("Sonara v1.8 · Free forever", style = MaterialTheme.typography.bodyMedium, color = CreamMuted)
         Spacer(Modifier.height(24.dp))
     }
 }

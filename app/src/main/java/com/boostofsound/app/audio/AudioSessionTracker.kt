@@ -10,8 +10,8 @@ import android.util.Log
 
 /**
  * Keeps session-0 loudness alive for YouTube Music.
- * Does NOT create Equalizer here — attaching EQ + LoudnessEnhancer together
- * on session 0 was a major crackle source on Samsung.
+ * Does NOT create Equalizer here — stacking a second effect on session 0
+ * was a major crackle source on Samsung.
  */
 class AudioSessionTracker(
     private val context: Context,

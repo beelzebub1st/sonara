@@ -173,6 +173,7 @@ private fun SonaraApp(
                         state = state,
                         onStartOnBoot = viewModel::setStartOnBoot,
                         onMaxBoost = viewModel::setMaxBoost,
+                        onClassicEngine = viewModel::setClassicEngine,
                         onOpenAccessibility = { viewModel.openAccessibilitySettings(ctx) },
                         onOpenBattery = { viewModel.openBatterySettings(ctx) },
                         batteryOptimized = viewModel.isIgnoringBatteryOptimizations(ctx)

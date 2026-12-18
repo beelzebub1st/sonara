@@ -16,13 +16,15 @@ data class BandInfo(
 )
 
 /**
- * Tone only. Never reduces bands while boosting (that made EQ feel quieter).
- * Uses priority 0 so LoudnessEnhancer (priority 1) keeps controlling loudness.
+ * Tone only. On API 28+ tone runs inside the boost DynamicsProcessing pre-EQ,
+ * so the chain stays a single effect. Legacy Equalizer/BassBoost/Virtualizer
+ * are used only with the classic engine.
  */
-class EqualizerManager {
+class EqualizerManager(private val boostManager: BoostManager) {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
+    private var usingDynamics = false
 
     @Volatile private var enabled = false
     @Volatile private var currentPreset: EqPreset = BuiltInPresets.byId("flat")
@@ -32,14 +34,15 @@ class EqualizerManager {
     @Volatile var lastError: String? = null
         private set
 
-    val bandCount: Int get() = equalizer?.numberOfBands?.toInt() ?: 5
+    val bandCount: Int get() = equalizer?.numberOfBands?.toInt() ?: TONE_CENTERS_HZ.size
 
     fun setEnabled(enabled: Boolean) {
         this.enabled = enabled
         if (enabled) {
-            ensureSession0()
             applyCurrent()
         } else {
+            if (usingDynamics) boostManager.setTone(null)
+            usingDynamics = false
             try {
                 equalizer?.enabled = false
                 bassBoost?.enabled = false
@@ -50,30 +53,35 @@ class EqualizerManager {
     }
 
     fun ensureSession0() {
-        if (equalizer != null || bassBoost != null) return
+        if (!enabled) return
+        if (usingDynamics || equalizer != null || bassBoost != null || virtualizer != null) return
+        applyCurrent()
+    }
+
+    private fun ensureNativeEffects() {
+        if (equalizer != null || bassBoost != null || virtualizer != null) return
         try {
             equalizer = try {
-                Equalizer(0, 0).also { it.enabled = enabled }
+                Equalizer(0, 0)
             } catch (e: Exception) {
                 Log.w(TAG, "Equalizer unsupported", e)
                 null
             }
             bassBoost = try {
-                BassBoost(0, 0).also { it.enabled = enabled && bassStrength > 0 }
+                BassBoost(0, 0)
             } catch (_: Exception) {
                 null
             }
             virtualizer = try {
-                Virtualizer(0, 0).also { it.enabled = enabled && virtualizerStrength > 0 }
+                Virtualizer(0, 0)
             } catch (_: Exception) {
                 null
             }
-            if (equalizer == null && bassBoost == null && virtualizer == null) {
-                lastError = "EQ unavailable on this output"
-                return
+            lastError = if (equalizer == null && bassBoost == null && virtualizer == null) {
+                "EQ unavailable on this output"
+            } else {
+                null
             }
-            applyCurrent()
-            lastError = null
         } catch (e: Exception) {
             lastError = e.message
             Log.w(TAG, "attach EQ failed", e)
@@ -93,10 +101,7 @@ class EqualizerManager {
             bassStrength = preset.bassBoost
             virtualizerStrength = preset.virtualizer
         }
-        if (enabled) {
-            ensureSession0()
-            applyCurrent()
-        }
+        if (enabled) applyCurrent()
     }
 
     fun applyCustomBands(bandsDb: List<Float>, bass: Int, virt: Int) {
@@ -104,13 +109,16 @@ class EqualizerManager {
         bassStrength = bass
         virtualizerStrength = virt
         currentPreset = BuiltInPresets.byId("custom")
-        if (enabled) {
-            ensureSession0()
-            applyCurrent()
-        }
+        if (enabled) applyCurrent()
     }
 
     fun getBandInfos(): List<BandInfo> {
+        if (usingDynamics) {
+            val gains = remapBands(currentGains(), TONE_CENTERS_HZ.size)
+            return TONE_CENTERS_HZ.mapIndexed { i, hz ->
+                BandInfo(i, hz, -1000, 1000, (gains[i] * 100).toInt().toShort())
+            }
+        }
         val eq = equalizer ?: return emptyList()
         val range = eq.bandLevelRange
         return (0 until eq.numberOfBands).map { i ->
@@ -125,16 +133,36 @@ class EqualizerManager {
         }
     }
 
-    private fun applyCurrent() {
-        val gains = if (currentPreset.id == "custom") {
-            customBandsDb
-        } else {
-            currentPreset.bandGainsDb.toList()
+    private fun currentGains(): List<Float> =
+        if (currentPreset.id == "custom") customBandsDb else currentPreset.bandGainsDb.toList()
+
+    /** Preset curve plus bass strength folded into the two lowest bands. */
+    private fun toneCurve(): List<Float> {
+        val bands = remapBands(currentGains(), TONE_CENTERS_HZ.size).map { it.coerceIn(-10f, 10f) }
+        val bass = bassStrength.coerceIn(0, 1000) / 1000f
+        return bands.mapIndexed { i, g ->
+            when (i) {
+                0 -> g + bass * 6f
+                1 -> g + bass * 2f
+                else -> g
+            }
         }
+    }
+
+    private fun applyCurrent() {
+        if (!enabled) return
+        if (boostManager.supportsToneEq && boostManager.setTone(toneCurve())) {
+            if (!usingDynamics) releaseNativeEffects()
+            usingDynamics = true
+            lastError = null
+            return
+        }
+        usingDynamics = false
+        ensureNativeEffects()
         equalizer?.let { eq ->
             try {
                 val n = eq.numberOfBands.toInt()
-                val mapped = remapBands(gains, n)
+                val mapped = remapBands(currentGains(), n)
                 val range = eq.bandLevelRange
                 for (i in 0 until n) {
                     // Musical ceiling ±10 dB — tone, not loudness
@@ -176,7 +204,7 @@ class EqualizerManager {
         }
     }
 
-    fun releaseAll() {
+    private fun releaseNativeEffects() {
         try {
             equalizer?.release()
         } catch (_: Exception) {
@@ -194,7 +222,14 @@ class EqualizerManager {
         virtualizer = null
     }
 
+    fun releaseAll() {
+        if (usingDynamics) boostManager.setTone(null)
+        usingDynamics = false
+        releaseNativeEffects()
+    }
+
     companion object {
         private const val TAG = "EqualizerManager"
+        val TONE_CENTERS_HZ = listOf(60, 230, 910, 3600, 14000)
     }
 }

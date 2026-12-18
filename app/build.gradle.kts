@@ -12,8 +12,8 @@ android {
         applicationId = "com.boostofsound.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.7.0"
+        versionCode = 12
+        versionName = "1.8.0"
         // Samsung phones: arm only — smaller APK, fewer install parse issues
         ndk {
             abiFilters += listOf("armeabi-v7a", "arm64-v8a")

@@ -24,7 +24,7 @@ class BoostOfSoundApp : Application() {
         instance = this
         preferencesRepository = PreferencesRepository(this)
         boostManager = BoostManager()
-        equalizerManager = EqualizerManager()
+        equalizerManager = EqualizerManager(boostManager)
         audioSessionTracker = AudioSessionTracker(this, boostManager, equalizerManager)
         createNotificationChannel()
     }

@@ -25,7 +25,8 @@ data class AppPreferences(
     val virtualizer: Int = 0,
     val startOnBoot: Boolean = false,
     val safetyAccepted: Boolean = false,
-    val batteryPromptShown: Boolean = false
+    val batteryPromptShown: Boolean = false,
+    val classicEngine: Boolean = false
 )
 
 class PreferencesRepository(private val context: Context) {
@@ -41,6 +42,7 @@ class PreferencesRepository(private val context: Context) {
         val START_ON_BOOT = booleanPreferencesKey("start_on_boot")
         val SAFETY = booleanPreferencesKey("safety_accepted")
         val BATTERY_PROMPT = booleanPreferencesKey("battery_prompt_shown")
+        val CLASSIC_ENGINE = booleanPreferencesKey("classic_engine")
     }
 
     val preferences: Flow<AppPreferences> = context.dataStore.data.map { prefs ->
@@ -55,7 +57,8 @@ class PreferencesRepository(private val context: Context) {
             virtualizer = prefs[Keys.VIRTUALIZER] ?: 0,
             startOnBoot = prefs[Keys.START_ON_BOOT] ?: false,
             safetyAccepted = prefs[Keys.SAFETY] ?: false,
-            batteryPromptShown = prefs[Keys.BATTERY_PROMPT] ?: false
+            batteryPromptShown = prefs[Keys.BATTERY_PROMPT] ?: false,
+            classicEngine = prefs[Keys.CLASSIC_ENGINE] ?: false
         )
     }
 
@@ -101,6 +104,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setBatteryPromptShown(shown: Boolean) {
         context.dataStore.edit { it[Keys.BATTERY_PROMPT] = shown }
+    }
+
+    suspend fun setClassicEngine(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CLASSIC_ENGINE] = enabled }
     }
 
     private fun parseBands(raw: String?): List<Float> {

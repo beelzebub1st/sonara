@@ -27,7 +27,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Holds clean session-0 LoudnessEnhancer.
+ * Holds the single session-0 boost effect (DynamicsProcessing or LoudnessEnhancer).
  * CallGuard zeros boost during phone/VoIP so speakerphone stays clean.
  */
 class BoostForegroundService : Service() {
@@ -104,6 +104,7 @@ class BoostForegroundService : Service() {
         prefsJob?.cancel()
         prefsJob = scope.launch {
             app.preferencesRepository.preferences.collect { p ->
+                app.boostManager.setClassicEngine(p.classicEngine)
                 applyState(
                     p.boostEnabled,
                     p.boostPercent,
@@ -204,7 +205,7 @@ class BoostForegroundService : Service() {
         val app = BoostOfSoundApp.instance
         val text = when {
             app.boostManager.isSuspendedForCall -> "Paused for call · speaker safe"
-            percent > 100 -> "Clean boost $percent% (${GainMapper.formatDb(percent)})"
+            percent > 100 -> "Boost $percent% · ${GainMapper.formatDb(percent)} · ${app.boostManager.engineLabel()}"
             else -> status
         }
         return NotificationCompat.Builder(this, BoostOfSoundApp.CHANNEL_ID)

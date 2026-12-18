@@ -31,6 +31,7 @@ data class UiState(
     val prefs: AppPreferences = AppPreferences(),
     val liveBoostPercent: Int = 100,
     val statusLabel: String = "Idle",
+    val engineLabel: String = "",
     val outputLabel: String = "Speaker",
     val accessibilityEnabled: Boolean = false,
     val bandLabels: List<String> = emptyList(),
@@ -59,6 +60,7 @@ class BoostViewModel(application: Application) : AndroidViewModel(application) {
             prefs = prefs.copy(boostPercent = live),
             liveBoostPercent = live,
             statusLabel = app.boostManager.statusLabel(),
+            engineLabel = app.boostManager.engineLabel(),
             outputLabel = detectOutput(application),
             accessibilityEnabled = BoostAccessibilityService.isEnabled(application),
             bandLabels = app.equalizerManager.getBandInfos().map { formatHz(it.centerHz) }
@@ -123,7 +125,7 @@ class BoostViewModel(application: Application) : AndroidViewModel(application) {
                 ensureService()
             } else {
                 app.equalizerManager.setEnabled(false)
-                // Fully release EQ so it cannot fight LoudnessEnhancer
+                // Fully release tone so only the boost effect stays in the chain
                 app.equalizerManager.releaseAll()
             }
             refresh()
@@ -202,6 +204,14 @@ class BoostViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setMaxBoost(percent: Int) {
         viewModelScope.launch { repo.setMaxBoost(percent) }
+    }
+
+    fun setClassicEngine(enabled: Boolean) {
+        viewModelScope.launch {
+            repo.setClassicEngine(enabled)
+            app.boostManager.setClassicEngine(enabled)
+            refresh()
+        }
     }
 
     fun acceptSafety() {

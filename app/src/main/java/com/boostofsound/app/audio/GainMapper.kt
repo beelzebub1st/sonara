@@ -1,28 +1,34 @@
 package com.boostofsound.app.audio
 
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
- * Very high clean ceiling for 200% (~+100 dB LE target).
- * LoudnessEnhancer soft-limits peaks — keep a single session-0 path only.
+ * Maps the 100–200% dial to a realistic drive (0..+15 dB).
+ * Extra loudness comes from compression, not raw gain — past ~15 dB a limiter
+ * only adds distortion, not volume.
  */
 object GainMapper {
     const val MIN_PERCENT = 100
     const val MAX_PERCENT = 200
     val BOOST_STEPS = listOf(100, 125, 150, 175, 200)
 
-    /** +100 dB target at 200%. */
-    private const val MAX_GAIN_MB = 10_000
+    const val MAX_DRIVE_DB = 15f
 
     fun clampPercent(percent: Int): Int = percent.coerceIn(MIN_PERCENT, MAX_PERCENT)
 
-    fun percentToMillibels(percent: Int): Int {
-        val p = clampPercent(percent)
-        if (p <= MIN_PERCENT) return 0
-        val t = (p - MIN_PERCENT) / 100.0
-        val shaped = t * 0.88 + (t * t) * 0.12
-        return (shaped * MAX_GAIN_MB).roundToInt().coerceIn(0, MAX_GAIN_MB)
+    /** 0..1 position on the dial. */
+    fun intensity(percent: Int): Float =
+        (clampPercent(percent) - MIN_PERCENT) / (MAX_PERCENT - MIN_PERCENT).toFloat()
+
+    /** Concave curve: early steps are clearly audible, top end eases in. 125%≈5.5, 150%≈10, 175%≈13.4 dB. */
+    fun percentToDriveDb(percent: Int): Float {
+        val t = intensity(percent)
+        if (t <= 0f) return 0f
+        return (MAX_DRIVE_DB * (1f - (1f - t).pow(1.6f))).coerceIn(0f, MAX_DRIVE_DB)
     }
+
+    fun percentToMillibels(percent: Int): Int = (percentToDriveDb(percent) * 100f).roundToInt()
 
     fun nextBoostStep(current: Int): Int {
         val snapped = BOOST_STEPS.minByOrNull { kotlin.math.abs(it - current) } ?: current
@@ -39,8 +45,8 @@ object GainMapper {
     fun nudge(current: Int, delta: Int): Int = clampPercent(current + delta)
 
     fun formatDb(percent: Int): String {
-        val db = percentToMillibels(percent) / 100.0
-        return if (db <= 0) "0 dB" else "+%.0f dB".format(db)
+        val db = percentToDriveDb(percent)
+        return if (db < 0.5f) "0 dB" else "+%.0f dB".format(db)
     }
 
     @Deprecated("Use clampPercent", ReplaceWith("clampPercent(percent)"))
